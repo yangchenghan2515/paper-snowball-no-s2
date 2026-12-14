@@ -54,15 +54,16 @@ The table shows how much of that list lit-expand recovers. Starting papers are n
 | | Topic A | Topic B |
 |---|---:|---:|
 | Highly relevant, reading as many abstracts as the S2 version | 108 of 124 (87%) | 91 of 103 (88%) |
-| Highly relevant, default settings (top 3,000) | 122 of 124 (98.4%) | 101 of 103 (98.1%) |
-| Related, default settings (top 3,000) | 268 of 297 (90.2%) | 207 of 214 (96.7%) |
+| Highly relevant, default settings (top 2,000) | 121 of 124 (97.6%) | 100 of 103 (97.1%) |
+| Related, default settings (top 2,000) | 260 of 297 (87.5%) | 205 of 214 (95.8%) |
 
 ### How far to trust these numbers
 
 - This compares **two versions of one skill**, not two databases. The S2 version is my own earlier code,
   with its own ranking step.
 - The head-to-head covers **one topic**. The ranking model never saw that topic, but it was trained on
-  topics A and B, and the default of 3,000 was chosen on them. Their numbers are therefore optimistic.
+  topics A and B, so their numbers are optimistic. The default of 2,000 was chosen after looking at all
+  three topics.
 - The S2 version ran 8 days later, so it could also find newer papers. That favors S2.
 - **The two lists were not scored in the same way, and this favors lit-expand.** Its list was scored mostly
   by a larger Claude model and reviewed in several passes. With the scores from before the later passes, its
@@ -112,7 +113,7 @@ flowchart LR
 
 ## How many papers should it read?
 
-The default is the top 3,000, plus a random sample of 50 from the rest. That is thorough and expensive.
+The default is the top 2,000, plus a random sample of 50 from the rest.
 You can ask Claude for less, for example "score only the top 1,000" (the `-n` option of `lx.py rank`). Decide
 before the first ranking, because the ranking is then frozen.
 
@@ -122,11 +123,12 @@ Share of highly relevant papers found by the expansion, starting papers not coun
 |---:|---:|---:|---:|
 | 750 | 88.7% | 93.2% | 82.4% |
 | 1,000 | 93.5% | 95.1% | 91.2% |
-| 2,000 | 97.6% | 97.1% | 97.1% |
-| 3,000 (default) | 98.4% | 98.1% | 100% (2,369 papers) |
+| 1,500 | 96.0% | 97.1% | 94.1% |
+| 2,000 (default) | 97.6% | 97.1% | 97.1% |
+| 3,000 | 98.4% | 98.1% | 100% (2,369 papers) |
 
 For A and B, 100% is what the S2 version had found. For C, it is what lit-expand found when Claude read
-the whole list. Scoring at the default setting uses roughly 4.4 million tokens (estimate).
+the whole list. Scoring at the default setting uses roughly 3 million tokens (estimate).
 
 ## Requirements
 

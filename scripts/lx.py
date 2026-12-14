@@ -1040,7 +1040,7 @@ def cmd_expand(a):
 
 
 # ---------- 排序：候选全集 U、14 个特征、逻辑回归，取前 N 篇加抽检；第一次 rank 时冻结 ----------
-RANK_N, RANK_SAMPLE, RANK_SEG = 3000, 50, 1000  # 默认值同 SKILL.md；lx stats 按 1000 名一段报
+RANK_N, RANK_SAMPLE, RANK_SEG = 2000, 50, 1000  # 默认值同 SKILL.md；lx stats 按 1000 名一段报
 RANK_SEEDS = {"sample": 20261201, "shuffle": 20261202}  # 抽检、打乱各一个，写进 rank_meta.json
 CHANNELS = ("oa_cit200", "oa_ref", "oa_rel", "oa_sem", "sem_recent")  # 名字和 rank_model.json 的特征名一致
 FEATS = ("maxsim", "top3", "top10", "logminrank", "kw", "logk", "semcnt", "core") + CHANNELS + ("coupling",)
