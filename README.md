@@ -1,0 +1,238 @@
+# paper-snowball-no-s2
+
+**English** | [简体中文](README.zh-CN.md)
+
+[![Claude Code skill](https://img.shields.io/badge/Claude_Code-Skill-6f42c1)](#quick-start)
+[![macOS](https://img.shields.io/badge/macOS-only-000000?logo=apple)](#requirements)
+[![No Semantic Scholar key](https://img.shields.io/badge/Semantic_Scholar_key-not_needed-2da44e)](#measured-against-semantic-scholar)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
+> **Find the papers around a research direction, without Semantic Scholar.**  
+> In a head-to-head run on one topic, 351 abstracts from lit-expand's list gave **23** highly relevant papers.
+> 351 abstracts from the Semantic Scholar version's list gave **14–17**.
+
+A Claude Code skill for literature expansion (citation snowballing). The skill itself is called
+`lit-expand`. Give it a research question or a few papers you already
+know. It follows the citation graph one step out, ranks the candidates on your own machine, lets Claude
+score the abstracts against criteria that you approve, and hands you a reading list.
+
+The first version ran on the Semantic Scholar (S2) API. This version runs on
+[OpenAlex](https://openalex.org) and a local [SPECTER2](https://huggingface.co/allenai/specter2) model.
+
+## Measured against Semantic Scholar
+
+I ran both versions of this skill on the same topic: the same 128 starting papers, the same 30 anchor
+papers, the same keyword filter. Each version then read its own ranked list. The S2 version's default list
+had 351 papers, so I compare it with the top 351 of lit-expand. Starting papers are not counted.
+
+![Highly relevant papers found versus papers read. Semantic Scholar version: 351 read, 14 to 17 found. lit-expand: 351 read, 23 found; all 2,369 read, 34 found.](assets/s2-comparison.en.svg)
+
+| | S2 version | lit-expand, top 351 | lit-expand, full list |
+|---|---:|---:|---:|
+| Candidates | 905 | 2,369 | 2,369 |
+| Abstracts read | 351 | 351 | 2,369 |
+| **Highly relevant papers found** | **14–17** | **23** | **34** |
+| Related papers found | 74–77 | 121 | 285 |
+| Citation expansion | 48 min, 58 rate-limit errors | about 10 min | about 10 min |
+| Ranking | about 0.5 min | up to 18 min, on a laptop CPU | up to 18 min, on a laptop CPU |
+
+- **Less reading for the same result.** The top 158 abstracts in lit-expand's ranking already hold 17 highly
+  relevant papers. That is the upper end for the S2 version's full list of 351.
+- **The S2 version mostly missed them before ranking.** Of the 34 highly relevant papers, 20 never appeared
+  among its candidates.
+- **The S2 version also found papers that lit-expand missed:** 2 highly relevant ones, plus 3 borderline.
+  Some of them may be newer than the lit-expand run.
+
+"Highly relevant" means that the paper directly answers the research question and is worth reading in
+full (score 3 of 3). "Related" means that the abstract is enough (score 2).
+
+### Two more topics, graded on the S2 version's own finds
+
+On two earlier topics, the reference list is what the S2 version had found, so this test favors S2.
+The table shows how much of that list lit-expand recovers. Starting papers are not counted.
+
+| | Topic A | Topic B |
+|---|---:|---:|
+| Highly relevant, reading as many abstracts as the S2 version | 108 of 124 (87%) | 91 of 103 (88%) |
+| Highly relevant, default settings (top 3,000) | 122 of 124 (98.4%) | 101 of 103 (98.1%) |
+| Related, default settings (top 3,000) | 268 of 297 (90.2%) | 207 of 214 (96.7%) |
+
+### How far to trust these numbers
+
+- This compares **two versions of one skill**, not two databases. The S2 version is my own earlier code,
+  with its own ranking step.
+- The head-to-head covers **one topic**. The ranking model never saw that topic, but it was trained on
+  topics A and B, and the default of 3,000 was chosen on them. Their numbers are therefore optimistic.
+- The S2 version ran 8 days later, so it could also find newer papers. That favors S2.
+- **The two lists were not scored in the same way, and this favors lit-expand.** Its list was scored mostly
+  by a larger Claude model and reviewed in several passes. With the scores from before the later passes, its
+  top 351 hold 21 highly relevant papers, not 23.
+- The S2 version's list had 125 papers that lit-expand had not found. The 122 with an abstract were scored
+  once, blind, by a smaller Claude model, mixed with 60 papers that already had scores. This round was
+  stricter: it gave the top score to only 6 of 12 papers that had it before. Claude therefore re-checked all 13 S2-only papers scored 2 or 3. That check was
+  not blind, and it did not cover papers scored 0 or 1. The range 14–17 includes 3 borderline papers.
+- The other three had no abstract and were not scored. Even if all three count, the S2 version reaches 20.
+- Another 410 S2-only candidates fell below the S2 version's own cut and were never scored. So 23 against
+  14–17 is the fairer comparison, not 34 against 14–17.
+- The rate-limit errors are what I saw with one free S2 key. Your key or time of day may do better.
+
+## Why I replaced Semantic Scholar
+
+| Problem with the S2 version | What lit-expand does |
+|---|---|
+| **Rate limits, even with a valid key.** In a short test, requests at least 12 seconds apart on my key succeeded 7 times out of 20. Requests without a key, sent in between, succeeded 13 times out of 20, but 0 out of 5 for search. | OpenAlex with a free key. Short 429s are retried; an interrupted run continues where it stopped. |
+| **Most of the run is waiting.** Retries made a one-step expansion take 48 minutes. | The same step took about 10 minutes. |
+| **Ranking needs the API too.** Every re-rank fetched the paper vectors again. | SPECTER2 runs locally, and the vectors are cached. |
+| **No route from shared references to recent papers.** | Bibliographic coupling finds recent papers that cite the same work as your seeds. |
+
+Within lit-expand, bibliographic coupling was the only route to 10 of the 34 highly relevant papers.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["Question or<br/>known papers"] --> B["Seeds<br/>(Exa search)"]
+    B --> C["One step out<br/>(OpenAlex)"]
+    C --> D["Local ranking<br/>(SPECTER2)"]
+    D --> E["Claude scores<br/>abstracts 0-3"]
+    E --> F["Reading list<br/>and report"]
+```
+
+1. **Criteria.** Claude asks what counts as relevant and writes `rubric.md`. You approve it before any
+   search credit is spent.
+2. **Seeds.** Your papers, plus papers that [Exa](https://exa.ai) finds from a one-sentence description.
+   Only papers with the top score become seeds.
+3. **Expansion.** From each seed: papers that cite it, references shared by two or more seeds, OpenAlex
+   related works, semantic search, and bibliographic coupling. One step only, to stay on topic.
+4. **Ranking.** A small logistic regression combines SPECTER2 similarity, keywords and the source signals.
+5. **Scoring.** Subagents read the abstracts in shuffled order, without seeing the rank. Each result must
+   quote the end of the abstract; a batch with a wrong quote is rejected.
+6. **Hand-off.** `handoff.txt` (arXiv IDs), `report.md`, and a shortlist. They are saved in
+   `~/lit-expand-runs/`, or inside your project if you name one.
+
+## How many papers should it read?
+
+The default is the top 3,000, plus a random sample of 50 from the rest. That is thorough and expensive.
+You can ask Claude for less, for example "score only the top 1,000" (the `-n` option of `lx.py rank`). Decide
+before the first ranking, because the ranking is then frozen.
+
+Share of highly relevant papers found by the expansion, starting papers not counted:
+
+| Abstracts read | Topic A | Topic B | Topic C (head-to-head) |
+|---:|---:|---:|---:|
+| 750 | 88.7% | 93.2% | 82.4% |
+| 1,000 | 93.5% | 95.1% | 91.2% |
+| 2,000 | 97.6% | 97.1% | 97.1% |
+| 3,000 (default) | 98.4% | 98.1% | 100% (2,369 papers) |
+
+For A and B, 100% is what the S2 version had found. For C, it is what lit-expand found when Claude read
+the whole list. Scoring at the default setting uses roughly 4.4 million tokens (estimate).
+
+## Requirements
+
+- [Claude Code](https://docs.claude.com/en/docs/claude-code) on macOS. The script reads API keys from the
+  macOS keychain.
+- Python 3.9 to 3.12. `lx.py` uses only the standard library. The setup
+  script puts PyTorch and the local model in their own environment: about 1.8 GB of disk space, of which 0.4 GB is a
+  Hugging Face download cache that you can delete.
+- A free [OpenAlex](https://openalex.org) API key. A run costs about $0.35 (estimate) of the $1 free
+  daily budget.
+- An [Exa](https://exa.ai) API key, if you want Claude to search for seeds. A search costs about $0.02,
+  with at most 10 searches per run by default.
+
+## Quick start
+
+```bash
+git clone https://github.com/yangchenghan2515/paper-snowball-no-s2.git ~/.claude/skills/lit-expand
+mkdir -p ~/.claude/agents
+cp ~/.claude/skills/lit-expand/agents/lit-scorer.md ~/.claude/agents/
+```
+
+Store the keys. Each command asks for the key, so it stays out of your shell history:
+
+```bash
+security add-generic-password -U -a "$USER" -s openalex-api -w
+security add-generic-password -U -a "$USER" -s exa-api -w
+```
+
+Install the local model:
+
+```bash
+bash ~/.claude/skills/lit-expand/scripts/setup_specter2.sh
+```
+
+It uses the `python3` on your `PATH`. If that is Python 3.13 or newer, name an older one:
+
+```bash
+LX_SPECTER2_BASE_PY=python3.12 bash ~/.claude/skills/lit-expand/scripts/setup_specter2.sh
+```
+
+The message "There are adapters available but none are activated" is normal. The last line says
+`SPECTER2 装好了` (installed) when everything works.
+
+Start a new Claude Code session, so that it loads the scoring subagent. Then ask, for example:
+
+- "Expand the literature on X."
+- "Start from these three arXiv papers and find related work."
+- "Who cites this paper, and what came after it?"
+
+> [!NOTE]
+> `SKILL.md`, the code comments and the script messages are written in Chinese. Claude reads them fine,
+> answers in your language, and the skill also triggers on English requests.
+
+## Privacy
+
+- Exa receives the search sentences. Tell Claude which words must not appear in them.
+- OpenAlex receives paper IDs and titles. It also receives the abstract of every seed, including papers from
+  Exa that got the top score. Do not use an unpublished title as a seed.
+- arXiv, Crossref and PMLR receive paper IDs, DOIs or page requests when an abstract is missing.
+- The setup script downloads from PyPI and Hugging Face.
+- Vectors are computed on your machine. Claude reads the titles and abstracts.
+
+## Known limitations
+
+- **Scores come from titles and abstracts.** A top score does not prove that the full paper is relevant.
+- **One step only.** Papers that are two citations away are usually missed.
+- **Citation counts differ from S2, in both directions.** Among 10 recent papers that I compared, one had
+  15 citations in OpenAlex and 47 in S2; another had 33 and 11.
+- **No TLDR field.** S2 has generated one-line summaries; OpenAlex does not.
+- **It needs disk space.** A run folder takes about 100 to 200 MB.
+- **Abstracts are untrusted text.** `SKILL.md` tells Claude to treat them as data, not as instructions. The
+  scoring subagent has no shell, but its file access is not limited to the run folder. Keep permission
+  prompts on.
+
+## File layout
+
+```text
+paper-snowball-no-s2/
+├── SKILL.md                  # the workflow that Claude follows
+├── agents/lit-scorer.md      # the scoring subagent: read and write only, no shell
+├── scripts/
+│   ├── lx.py                 # search, expansion, deduplication, ranking, hand-off
+│   ├── specter2_embed.py     # local SPECTER2 vectors
+│   ├── setup_specter2.sh     # installs the local model
+│   └── rank_model.json       # ranking weights
+├── assets/                   # the chart above
+├── LICENSE
+├── NOTICE
+├── README.md
+└── README.zh-CN.md
+```
+
+## Tests
+
+```bash
+python3 ~/.claude/skills/lit-expand/scripts/lx.py selftest
+```
+
+The self-test runs offline and does not read your keys.
+
+## License
+
+Copyright 2026 yangchenghan2515. Licensed under the Apache License, Version 2.0: see
+[LICENSE](LICENSE) and [NOTICE](NOTICE). If you redistribute this work or a modified version, keep the
+copyright and license headers in each file and include the NOTICE file.
+
+Original repository: <https://github.com/yangchenghan2515/paper-snowball-no-s2>
+
+Not affiliated with Semantic Scholar, Ai2, OpenAlex, Exa or Anthropic.

@@ -1,0 +1,17 @@
+paper-snowball-no-s2
+Copyright 2026 yangchenghan2515
+https://github.com/yangchenghan2515/paper-snowball-no-s2
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It works with the following third-party software and models, which are not
+included here. setup_specter2.sh downloads them, and each keeps its own license:
+- SPECTER2 models by Ai2 (https://huggingface.co/allenai/specter2,
+  https://huggingface.co/allenai/specter2_base)
+- Apache License 2.0: adapters, transformers, tokenizers, safetensors,
+  huggingface_hub
+- BSD 3-Clause License: PyTorch, NumPy
+- the packages that these depend on
+
+It sends requests to OpenAlex, Exa, arXiv, Crossref and PMLR. Their terms of
+use apply. Not affiliated with Semantic Scholar, Ai2, OpenAlex, Exa or Anthropic.
