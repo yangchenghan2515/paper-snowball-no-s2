@@ -81,7 +81,7 @@ The table shows how much of that list lit-expand recovers. Starting papers are n
 
 | Problem with the S2 version | What lit-expand does |
 |---|---|
-| **Rate limits, even with a valid key.** In a short test, requests at least 12 seconds apart on my key succeeded 7 times out of 20. Requests without a key, sent in between, succeeded 13 times out of 20, but 0 out of 5 for search. | OpenAlex with a free key. Short 429s are retried; an interrupted run continues where it stopped. |
+| **Rate limits, even with a valid key.** One 29-seed expansion got 58 rate-limit errors (429) on my key. In two slower retests, with keyed and keyless requests each about 15 seconds apart, batch lookups often failed either way (48/80 with the key, 36/80 without, no clear difference). Recommendations did worse with the key: 50/80, versus 80/80 without. That's one IP at a slow pace, though. | OpenAlex with a free key. Short 429s are retried; an interrupted run continues where it stopped. |
 | **Most of the run is waiting.** Retries made a one-step expansion take 48 minutes. | The same step took about 10 minutes. |
 | **Ranking needs the API too.** Every re-rank fetched the paper vectors again. | SPECTER2 runs locally, and the vectors are cached. |
 | **No route from shared references to recent papers.** | Bibliographic coupling finds recent papers that cite the same work as your seeds. |
