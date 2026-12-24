@@ -1,5 +1,5 @@
 ---
-name: lit-expand
+name: paper-snowball
 description: >-
   文献拓展（滚雪球检索）：从一个研究方向或几篇已知论文出发，找出这个方向的相关论文，不依赖 Semantic Scholar。
   先用 Exa 按一句描述语义检索种子论文，再用 OpenAlex 沿引文图扩一层：被引、多篇种子共同引用的参考文献、
@@ -22,7 +22,7 @@ metadata:
 
 <!-- Copyright 2026 yangchenghan2515. SPDX-License-Identifier: Apache-2.0 -->
 
-# lit-expand：文献拓展
+# paper-snowball：文献拓展
 
 所有操作都经 `scripts/lx.py`（下文写作 `lx`，完整命令 `python3 ${CLAUDE_SKILL_DIR}/scripts/lx.py`）。脚本负责检索、去重、记账、排序、存关系；判断相关度、挑种子、写报告由你来做。用用户的语言回答和写报告。
 
@@ -60,8 +60,8 @@ metadata:
 
 位置（不要放会被自动清理的临时目录）：
 
-- 用户没点名项目：`~/lit-expand-runs/<方向短名>-<YYYY-MM-DD>/`。
-- 用户点名了项目：`<项目>/tmp/lit-expand/<短名>-<日期>/`。一次运行约 100–200 MB，是可随时删的中间结果。项目是 git 仓库时，先用 `git -C <项目> check-ignore -q tmp/lit-expand/x; echo $?` 查有没有忽略：1 表示没忽略，告诉用户并在 `.gitignore` 加一行 `tmp/`，再开跑；0 和 128 照常开跑。
+- 用户没点名项目：`~/paper-snowball-runs/<方向短名>-<YYYY-MM-DD>/`。
+- 用户点名了项目：`<项目>/tmp/paper-snowball/<短名>-<日期>/`。一次运行约 100–200 MB，是可随时删的中间结果。项目是 git 仓库时，先用 `git -C <项目> check-ignore -q tmp/paper-snowball/x; echo $?` 查有没有忽略：1 表示没忽略，告诉用户并在 `.gitignore` 加一行 `tmp/`，再开跑；0 和 128 照常开跑。
 - 用户指定了别的位置，按用户的。
 
 建目录：`lx init <dir> --topic "<方向，一句话>"`（Exa 上限用 `--exa-max-calls` 改）。
@@ -196,6 +196,6 @@ lx rank <dir> --match '<关键词正则>' -n 1000    # 用户选了少读
    3. **按名次段的结果和抽检**：`lx stats` 的 `rank.segments` 和 `rank.sample`。
    4. **覆盖与花费**：各路径的条目数和 3 分数、Exa 次数和花费、U 的大小、打分篇数、用的正则。数字从脚本输出来，不要估。
    5. **已知缺口**：复打一致率、`not_in_oa` 的种子、只凭标题打分的篇数（`title_only_marked`）、没摘要却没标 `[仅标题]` 的（`no_text_marked_unflagged`，不为 0 先复核）、子代理报过不是摘要的（`notabs_reported`）、没有摘要的锚点（`lx rank` 输出的 `anchors_no_abstract`）、冻结后才入库的（`after_freeze_candidates`）、没有 arXiv 编号的论文、Exa 没跑到停止条件、排序之外没读的篇数；rubric 未经确认的也写在这里。
-5. 点名了项目的：把 `report.md`、`handoff.txt`、`selection.md` 用 `cp` 复制到 `<项目>/output/lit-expand/<短名>-<日期>/`。
+5. 点名了项目的：把 `report.md`、`handoff.txt`、`selection.md` 用 `cp` 复制到 `<项目>/output/paper-snowball/<短名>-<日期>/`。
 
 最后给用户报告路径、`handoff.txt` 路径和 3–5 行摘要。

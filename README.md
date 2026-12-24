@@ -8,12 +8,11 @@
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 > **Find the papers around a research direction, without Semantic Scholar.**  
-> In a head-to-head run on one topic, 351 abstracts from lit-expand's list gave **23** highly relevant papers.
+> In a head-to-head run on one topic, 351 abstracts from paper-snowball's list gave **23** highly relevant papers.
 > 351 abstracts from the Semantic Scholar version's list gave **14–17**.
 
-A Claude Code skill for literature expansion (citation snowballing). The skill itself is called
-`lit-expand`. Give it a research question or a few papers you already
-know. It follows the citation graph one step out, ranks the candidates on your own machine, lets Claude
+`paper-snowball` is a Claude Code skill for literature expansion (citation snowballing). Give it a research
+question or a few papers you already know. It follows the citation graph one step out, ranks the candidates on your own machine, lets Claude
 score the abstracts against criteria that you approve, and hands you a reading list.
 
 The first version ran on the Semantic Scholar (S2) API. This version runs on
@@ -23,11 +22,11 @@ The first version ran on the Semantic Scholar (S2) API. This version runs on
 
 I ran both versions of this skill on the same topic: the same 128 starting papers, the same 30 anchor
 papers, the same keyword filter. Each version then read its own ranked list. The S2 version's default list
-had 351 papers, so I compare it with the top 351 of lit-expand. Starting papers are not counted.
+had 351 papers, so I compare it with the top 351 of paper-snowball. Starting papers are not counted.
 
-![Highly relevant papers found versus papers read. Semantic Scholar version: 351 read, 14 to 17 found. lit-expand: 351 read, 23 found; all 2,369 read, 34 found.](assets/s2-comparison.en.svg)
+![Highly relevant papers found versus papers read. Semantic Scholar version: 351 read, 14 to 17 found. paper-snowball: 351 read, 23 found; all 2,369 read, 34 found.](assets/s2-comparison.en.svg)
 
-| | S2 version | lit-expand, top 351 | lit-expand, full list |
+| | S2 version | paper-snowball, top 351 | paper-snowball, full list |
 |---|---:|---:|---:|
 | Candidates | 905 | 2,369 | 2,369 |
 | Abstracts read | 351 | 351 | 2,369 |
@@ -36,12 +35,12 @@ had 351 papers, so I compare it with the top 351 of lit-expand. Starting papers 
 | Citation expansion | 48 min, 58 rate-limit errors | about 10 min | about 10 min |
 | Ranking | about 0.5 min | up to 18 min, on a laptop CPU | up to 18 min, on a laptop CPU |
 
-- **Less reading for the same result.** The top 158 abstracts in lit-expand's ranking already hold 17 highly
+- **Less reading for the same result.** The top 158 abstracts in paper-snowball's ranking already hold 17 highly
   relevant papers. That is the upper end for the S2 version's full list of 351.
 - **The S2 version mostly missed them before ranking.** Of the 34 highly relevant papers, 20 never appeared
   among its candidates.
-- **The S2 version also found papers that lit-expand missed:** 2 highly relevant ones, plus 3 borderline.
-  Some of them may be newer than the lit-expand run.
+- **The S2 version also found papers that paper-snowball missed:** 2 highly relevant ones, plus 3 borderline.
+  Some of them may be newer than the paper-snowball run.
 
 "Highly relevant" means that the paper directly answers the research question and is worth reading in
 full (score 3 of 3). "Related" means that the abstract is enough (score 2).
@@ -49,7 +48,7 @@ full (score 3 of 3). "Related" means that the abstract is enough (score 2).
 ### Two more topics, graded on the S2 version's own finds
 
 On two earlier topics, the reference list is what the S2 version had found, so this test favors S2.
-The table shows how much of that list lit-expand recovers. Starting papers are not counted.
+The table shows how much of that list paper-snowball recovers. Starting papers are not counted.
 
 | | Topic A | Topic B |
 |---|---:|---:|
@@ -65,10 +64,10 @@ The table shows how much of that list lit-expand recovers. Starting papers are n
   topics A and B, so their numbers are optimistic. The default of 2,000 was chosen after looking at all
   three topics.
 - The S2 version ran 8 days later, so it could also find newer papers. That favors S2.
-- **The two lists were not scored in the same way, and this favors lit-expand.** Its list was scored mostly
+- **The two lists were not scored in the same way, and this favors paper-snowball.** Its list was scored mostly
   by a larger Claude model and reviewed in several passes. With the scores from before the later passes, its
   top 351 hold 21 highly relevant papers, not 23.
-- The S2 version's list had 125 papers that lit-expand had not found. The 122 with an abstract were scored
+- The S2 version's list had 125 papers that paper-snowball had not found. The 122 with an abstract were scored
   once, blind, by a smaller Claude model, mixed with 60 papers that already had scores. This round was
   stricter: it gave the top score to only 6 of 12 papers that had it before. Claude therefore re-checked all 13 S2-only papers scored 2 or 3. That check was
   not blind, and it did not cover papers scored 0 or 1. The range 14–17 includes 3 borderline papers.
@@ -79,14 +78,14 @@ The table shows how much of that list lit-expand recovers. Starting papers are n
 
 ## Why I replaced Semantic Scholar
 
-| Problem with the S2 version | What lit-expand does |
+| Problem with the S2 version | What paper-snowball does |
 |---|---|
 | **Rate limits, even with a valid key.** One 29-seed expansion got 58 rate-limit errors (429) on my key. In two slower retests, with keyed and keyless requests each about 15 seconds apart, batch lookups often failed either way (48/80 with the key, 36/80 without, no clear difference). Recommendations did worse with the key: 50/80, versus 80/80 without. That's one IP at a slow pace, though. | OpenAlex with a free key. Short 429s are retried; an interrupted run continues where it stopped. |
 | **Most of the run is waiting.** Retries made a one-step expansion take 48 minutes. | The same step took about 10 minutes. |
 | **Ranking needs the API too.** Every re-rank fetched the paper vectors again. | SPECTER2 runs locally, and the vectors are cached. |
 | **No route from shared references to recent papers.** | Bibliographic coupling finds recent papers that cite the same work as your seeds. |
 
-Within lit-expand, bibliographic coupling was the only route to 10 of the 34 highly relevant papers.
+Within paper-snowball, bibliographic coupling was the only route to 10 of the 34 highly relevant papers.
 
 ## How it works
 
@@ -109,7 +108,7 @@ flowchart LR
 5. **Scoring.** Subagents read the abstracts in shuffled order, without seeing the rank. Each result must
    quote the end of the abstract; a batch with a wrong quote is rejected.
 6. **Hand-off.** `handoff.txt` (arXiv IDs), `report.md`, and a shortlist. They are saved in
-   `~/lit-expand-runs/`, or inside your project if you name one.
+   `~/paper-snowball-runs/`, or inside your project if you name one.
 
 ## How many papers should it read?
 
@@ -127,7 +126,7 @@ Share of highly relevant papers found by the expansion, starting papers not coun
 | 2,000 (default) | 97.6% | 97.1% | 97.1% |
 | 3,000 | 98.4% | 98.1% | 100% (2,369 papers) |
 
-For A and B, 100% is what the S2 version had found. For C, it is what lit-expand found when Claude read
+For A and B, 100% is what the S2 version had found. For C, it is what paper-snowball found when Claude read
 the whole list. Scoring at the default setting uses roughly 3 million tokens (estimate).
 
 ## Requirements
@@ -145,9 +144,9 @@ the whole list. Scoring at the default setting uses roughly 3 million tokens (es
 ## Quick start
 
 ```bash
-git clone https://github.com/yangchenghan2515/paper-snowball-no-s2.git ~/.claude/skills/lit-expand
+git clone https://github.com/yangchenghan2515/paper-snowball-no-s2.git ~/.claude/skills/paper-snowball
 mkdir -p ~/.claude/agents
-cp ~/.claude/skills/lit-expand/agents/lit-scorer.md ~/.claude/agents/
+cp ~/.claude/skills/paper-snowball/agents/lit-scorer.md ~/.claude/agents/
 ```
 
 Store the keys. Each command asks for the key, so it stays out of your shell history:
@@ -160,19 +159,20 @@ security add-generic-password -U -a "$USER" -s exa-api -w
 Install the local model:
 
 ```bash
-bash ~/.claude/skills/lit-expand/scripts/setup_specter2.sh
+bash ~/.claude/skills/paper-snowball/scripts/setup_specter2.sh
 ```
 
 It uses the `python3` on your `PATH`. If that is Python 3.13 or newer, name an older one:
 
 ```bash
-LX_SPECTER2_BASE_PY=python3.12 bash ~/.claude/skills/lit-expand/scripts/setup_specter2.sh
+LX_SPECTER2_BASE_PY=python3.12 bash ~/.claude/skills/paper-snowball/scripts/setup_specter2.sh
 ```
 
 The message "There are adapters available but none are activated" is normal. The last line says
 `SPECTER2 装好了` (installed) when everything works.
 
-Start a new Claude Code session, so that it loads the scoring subagent. Then ask, for example:
+Start a new Claude Code session, so that it loads the scoring subagent. Then type `/paper-snowball` with
+your topic, or just ask, for example:
 
 - "Expand the literature on X."
 - "Start from these three arXiv papers and find related work."
@@ -224,7 +224,7 @@ paper-snowball-no-s2/
 ## Tests
 
 ```bash
-python3 ~/.claude/skills/lit-expand/scripts/lx.py selftest
+python3 ~/.claude/skills/paper-snowball/scripts/lx.py selftest
 ```
 
 The self-test runs offline and does not read your keys.
