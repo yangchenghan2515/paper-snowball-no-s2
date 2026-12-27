@@ -25,8 +25,8 @@
                      fill_mark_n（补到时 marks.jsonl 的行数：这之前的分数是没看摘要打的，lx list --refill 列出要重打的）
 
 OpenAlex key 从钥匙串（service openalex-api，账户名是当前用户名）读，放在 Authorization 头里，从不打印。
-语义检索之间至少隔 1 秒。当日额度用完（429，reason 是每日额度）时已做的落盘、非 0 退出，UTC 零点后续跑；
-其他 429 先等 3、10、30 秒重试，仍失败和网络错误一样落盘退出，再跑同一条命令续跑。
+语义检索之间至少隔 1 秒。当日额度用完（429，reason 是每日额度）时已做的落盘、非 0 退出，报这个账号的重置时刻；
+其他 429 按服务器给的 Retry-After 等（至少 3、10、30、60、60 秒）再重试，仍失败和网络错误一样落盘退出，再跑同一条命令续跑。
 lx rank 的向量用本地 SPECTER2（独立 venv 里的 specter2_embed.py，子进程调用；setup_specter2.sh 安装）。
 """
 import argparse, datetime as dt, getpass, hashlib, html, http.client, json, math, os, re, subprocess, sys, time, urllib.error, \
@@ -293,26 +293,29 @@ _sleep = time.sleep  # 限速睡眠走这个名字：自检替换它，不真睡
 _oa_state = {"key": None, "t_any": 0.0, "t_sem": 0.0}
 
 class OAError(Exception):
-    """OpenAlex 请求失败。daily=True 表示当日额度用完；transient=True 表示偶发 429，oa_get 会先有限次重试。
-    消息里没有 key 和查询串。"""
-    def __init__(self, msg, daily=False, transient=False):
+    """OpenAlex 请求失败。daily=True 表示当日额度用完；transient=True 表示其他 429，oa_get 会先有限次重试。
+    wait 是服务器要求等的秒数（没给是 None）。消息里没有 key 和查询串。"""
+    def __init__(self, msg, daily=False, transient=False, wait=None):
         super().__init__(msg)
-        self.daily, self.transient = daily, transient
+        self.daily, self.transient, self.wait = daily, transient, wait
 
-# 偶发 429（reason 不是每日额度，如 semantic_search、first_dollar）先等这么多秒重试，用完再抛。
-# 起因：一次 expand 在当日额度还剩很多时撞了 4 次，隔几秒再请求就过
-OA_RETRY_WAITS = (3, 10, 30)
-OA_KNOWN_429 = ("semantic_search", "first_dollar")  # 实测见过的偶发 429 reason，报错里原样留着便于排查
+# 不是每日额度的 429 至少等这么多秒再重试，Retry-After 更长就按它等，用完再抛。
+# 起因：一次 expand 在当日额度还剩很多时撞了 4 次，隔几秒再请求就过；
+# 语义检索负载高时对免费用户限量放行，回包没有 reason、Retry-After 约 40 秒，只重试 3 次等不过去
+OA_RETRY_WAITS = (3, 10, 30, 60, 60)
+OA_MAX_WAIT = 300  # Retry-After 超过它就不等，落盘退出并报什么时候能重跑
+OA_KNOWN_429 = ("semantic_search", "first_dollar", "requests_per_second")  # 实测见过的（前两个）和官方文档列的 429 reason，报错里原样留着便于排查
 
 def oa_get(url, kind="list"):
-    """GET OpenAlex，返回解析后的 JSON；404 返回 None。偶发 429 按 OA_RETRY_WAITS 重试，每次在 stderr 打一行；
-    当日额度用完、别的状态码、网络错误、响应不是 JSON 都不重试，直接抛 OAError。"""
+    """GET OpenAlex，返回解析后的 JSON；404 返回 None。不是每日额度的 429 按 OA_RETRY_WAITS 和 Retry-After 里较长的等，
+    每次在 stderr 打一行；当日额度用完、Retry-After 超过 OA_MAX_WAIT、别的状态码、网络错误、响应不是 JSON 都不重试，直接抛 OAError。"""
     for n, w in enumerate(OA_RETRY_WAITS + (None,)):
         try:
             return _oa_get_once(url, kind)
         except OAError as e:
-            if not e.transient or w is None:
+            if not e.transient or w is None or (e.wait or 0) > OA_MAX_WAIT:
                 raise
+            w = max(w, math.ceil(e.wait or 0) + 1)
             print(f"{e}：偶发超限，第 {n + 1}/{len(OA_RETRY_WAITS)} 次重试，等 {w} 秒", file=sys.stderr, flush=True)
             _sleep(w)
 
@@ -331,6 +334,16 @@ def _reason(o):
     if isinstance(o.get("reason"), str):
         return o["reason"]
     return next((r for r in map(_reason, o.values()) if r), "")
+
+def _secs(v):
+    """Retry-After、X-RateLimit-Reset 的秒数；不是非负数字（没给、HTTP 日期）返回 None。"""
+    return float(v) if re.fullmatch(r"[0-9]{1,7}(\.[0-9]+)?", v or "") else None
+
+def oa_when(e):
+    """OAError → 什么时候能重跑。每个账号的重置时刻不同（2026-12-16 起不再是 UTC 零点），只信响应头。"""
+    if e.wait is None:
+        return "等额度重置（响应里没给时刻；每个账号不同，在 openalex.org/settings/usage 查）"
+    return f"本地 {dt.datetime.fromtimestamp(time.time() + e.wait + 60):%m-%d %H:%M}"
 
 def _oa_get_once(url, kind="list"):
     """GET OpenAlex 一次，返回解析后的 JSON；404 返回 None。其他失败一律抛 OAError：429 且 reason 是每日额度时
@@ -358,10 +371,14 @@ def _oa_get_once(url, kind="list"):
             except Exception:
                 why = ""
             daily = "budget" in why.lower()
+            wait = _secs(e.headers.get("Retry-After"))
+            if daily and wait is None:
+                wait = _secs(e.headers.get("X-RateLimit-Reset"))
             # 报错只用固定标签：reason 原文可能回显查询值或 key；原文只用来判当日额度
-            tag = "当日额度" if daily else why if why in OA_KNOWN_429 else "其他" if why else "响应里没有"
+            tag = "当日额度" if daily else why if why in OA_KNOWN_429 else "其他" if why else \
+                "没给，多半是语义检索负载高、对免费用户限量放行" if kind == "semantic" and (wait or 0) <= OA_MAX_WAIT else "响应里没有"
             raise OAError(redact(f"OpenAlex 429（reason: {tag}）{path}", (key,))[:300],
-                          daily=daily, transient=not daily) from None
+                          daily=daily, transient=not daily, wait=wait) from None
         raise OAError(redact(f"OpenAlex {e.code} {path}", (key,))[:300]) from None  # 响应体不进报错：可能回显查询值
     except (OSError, http.client.HTTPException, ValueError) as e:  # 断网、超时、连接重置、读到一半断开、响应不是 JSON
         raise OAError(redact(f"OpenAlex 请求失败 {net_why(e)} {path}", (key,))[:300]) from None
@@ -748,7 +765,7 @@ def cmd_exa(a):
                 oa_lookup([ad(p) for p in papers], got)
             except OAError as e:  # Exa 这次已经花了：结果照样入库，元数据留给 expand 开头补
                 print(f"这批论文没补全 OpenAlex 元数据（{e}）：下次 lx expand 开头会补"
-                      + ("；当日额度已用完，UTC 零点后再跑 expand" if e.daily else ""), file=sys.stderr)
+                      + (f"；当日额度已用完，{oa_when(e)}之后再跑 expand" if e.daily else ""), file=sys.stderr)
             papers = [merge_meta(p, strip_hidden(oa_item(got[ad(p)]))) if got.get(ad(p)) else p for p in papers]
         cost = (d.get("costDollars") or {}).get("total")
         ret, new, _ = record(a.dir, a.path, a.query, papers + web)
@@ -1685,8 +1702,8 @@ def cmd_selftest(_):
             if abstract:
                 w["abstract_inverted_index"] = {t: [i] for i, t in enumerate(abstract.split())}
             return w
-        def err(code, body):
-            return urllib.error.HTTPError(f"{OA}/x", code, "e", {}, io.BytesIO(json.dumps(body).encode()))
+        def err(code, body, hdr=None):
+            return urllib.error.HTTPError(f"{OA}/x", code, "e", hdr or {}, io.BytesIO(json.dumps(body).encode()))
         class FakeOA:
             """假 OpenAlex：只回 select 里的字段。lag：列表过滤查不到、单篇查得到的 W 号；sem：{("all"/"recent", 查询串): [记录]}；
             titles：{title.search 检索词: [记录]}；fail：{第 n 个请求（从 1 数）或 URL 里的一段: 要抛的异常}，各触发一次。"""
@@ -1895,27 +1912,44 @@ def cmd_selftest(_):
             summ = last_json(out)
             assert summ["deferred_seeds"] == [] and summ["coupling_done"] is True, summ
             assert any("2601.00003" in u for u in fake.urls) and not any("arXiv.2601.00001" in u for u in fake.urls), fake.urls
-        # 7. 当日额度 429：不重试，已做的种子落盘、非 0 退出、提示 UTC 零点。其他 429：等 3、10、30 秒重试；
-        #    重试中途成功就接着做（fail_n=1），4 次都失败才落盘退出、不提 UTC（fail_n=4）。续跑只做剩下的
-        u2 = "arXiv.2601.00002?"
-        for reason, fail_n in (("daily_budget", 1), ("per_second_limit", 1), ("semantic_search", 4)):
-            daily = reason == "daily_budget"
+        # 7. 429。当日额度、Retry-After 太长：不重试，已做的种子落盘、非 0 退出、报能重跑的时刻。其他：按重试表和 Retry-After 里
+        #    较长的等；中途成功就接着做（fail_n=1），用完才落盘退出、不报时刻。续跑只做剩下的
+        u2, all_n = "arXiv.2601.00002?", 1 + len(OA_RETRY_WAITS)
+        heavy = {"error": "Rate limit exceeded", "message": "Semantic search is under heavy load, so free and anonymous "
+                 "semantic searches are rationed while it recovers."}  # 真实回包：没有 reason
+        # (响应体, 响应头, 失败次数, 直接退出时预计等的秒数, 第一次重试等的秒数)
+        for body, hdr, fail_n, until, first in (
+                ({"reason": "daily_budget"}, {"Retry-After": "9000"}, 1, 9000, None),
+                ({"reason": "daily_budget"}, {"X-RateLimit-Reset": "30000"}, 1, 30000, None),
+                ({"reason": "daily_budget"}, {}, 1, "openalex.org/settings/usage", None),
+                ({"message": "one client"}, {"Retry-After": "301"}, 1, 301, None),
+                ({"message": "one client"}, {"Retry-After": "300"}, 1, None, 301),
+                (heavy, {"Retry-After": "39", "X-RateLimit-Reset": "30000"}, 1, None, 40),
+                ({"reason": "x"}, {"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT", "X-RateLimit-Reset": "30000"}, 1, None, 3),
+                ({"reason": "semantic_search"}, {"Retry-After": "1"}, 1, None, 3),
+                ({"reason": "semantic_search"}, {}, all_n, None, 3)):
+            daily = body.get("reason") == "daily_budget"
             with tempfile.TemporaryDirectory() as d:
                 mk_dir(d, "AB")
                 slept.clear(); g["_sleep"] = slept.append  # 记下重试的等待（前面第 2 段之后 _sleep 换成了空函数）
                 # fail 的键各触发一次：用同一 URL 的不同片段，让第 2 个种子的版本请求连续失败 fail_n 次
-                fake = FakeOA(world, sem=sem_w, fail={u2[k:]: err(429, {"error": "x", "reason": reason}) for k in range(fail_n)})
+                fake = FakeOA(world, sem=sem_w, fail={"search.semantic": err(429, body, hdr)} if body is heavy else
+                              {u2[k:]: err(429, body, hdr) for k in range(fail_n)})
                 err_out = io.StringIO()
                 with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err_out):
                     try:
                         run(ns_x(d)); msg = None
                     except SystemExit as e:
                         msg = e.code
-                n_req = sum(u2 in u for u in fake.urls)
-                if daily or fail_n > len(OA_RETRY_WAITS):  # 退出：非 0、提示续跑；当日额度才提 UTC 零点
-                    assert isinstance(msg, str) and ("UTC 零点" in msg) is daily and "再跑同一条命令" in msg, msg
-                    assert u2 in fake.urls[-1] and n_req == (1 if daily else 1 + len(OA_RETRY_WAITS)), fake.urls
-                    assert [s for s in slept if s in OA_RETRY_WAITS] == ([] if daily else list(OA_RETRY_WAITS)), slept
+                n_req = sum(("search.semantic" if body is heavy else u2) in u for u in fake.urls)
+                if until or fail_n == all_n:  # 退出：非 0、提示续跑
+                    assert isinstance(msg, str) and "再跑同一条命令" in msg and ("当日额度用完" in msg) is daily, msg
+                    now = time.time()  # 时刻精确到分：前后一分钟都算对
+                    ok = [until] if isinstance(until, str) else [f"本地 {dt.datetime.fromtimestamp(now + until + 60 + k):%m-%d %H:%M}之后"
+                                                                 for k in (-60, 0)] if until else ["已重试 5 次"]
+                    assert any(x in msg for x in ok) and "零点" not in msg and "限量放行" not in msg, (msg, ok)
+                    assert u2 in fake.urls[-1] and n_req == (1 if until else all_n), fake.urls
+                    assert [s for s in slept if s >= 3] == ([] if until else [3, 10, 30, 60, 60]), slept
                     assert list(seed_rows(jl_read(Path(d, "paper_links.jsonl")))) == ["arxiv:2601.00001"]  # 第一个种子已落盘
                     assert "oa:W21" in {i["key"] for i in jl_read(Path(d, "items.jsonl"))}
                     assert not expand_status(d)["meta_done"]  # 中途退出：没走完末轮补元数据，rank 不认
@@ -1923,9 +1957,10 @@ def cmd_selftest(_):
                     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                         run(ns_x(d))
                     assert not any("arXiv.2601.00001" in u for u in fake.urls), fake.urls  # 续跑：做过的种子不再请求
-                else:  # 偶发 429 一次：等 3 秒重试成功，不退出
-                    assert msg is None and n_req == 2 and OA_RETRY_WAITS[0] in slept, (msg, n_req, slept)
-                    assert "第 1/3 次重试" in err_out.getvalue(), err_out.getvalue()
+                else:  # 429 一次：等够了重试成功，不退出
+                    assert msg is None and n_req == (5 if body is heavy else 2) and [s for s in slept if s >= 3] == [first], (msg, n_req, slept)
+                    assert f"第 1/5 次重试，等 {first} 秒" in err_out.getvalue(), err_out.getvalue()
+                    assert ("限量放行" in err_out.getvalue()) is (body is heavy), err_out.getvalue()
                 assert list(seed_rows(jl_read(Path(d, "paper_links.jsonl")))) == ["arxiv:2601.00001", "arxiv:2601.00002"]
                 assert expand_status(d)["meta_done"]  # 走完了（续跑或一次成功）
         g["_sleep"] = lambda s: None
@@ -2006,12 +2041,12 @@ def cmd_selftest(_):
             Path(d, "s.txt").write_text("\n".join(axs) + "\n")
             world_s = [W(f"W{n}", f"T{n}", ax=x, cbc=1) for n, x in enumerate(axs, 100)]
             sn = argparse.Namespace(dir=d, fn=cmd_seed, ids=[], file=str(Path(d, "s.txt")), no_mark=False)
-            fake, out = FakeOA(world_s, fail={2: err(429, {"reason": "daily_budget"})}), io.StringIO()
+            fake, out = FakeOA(world_s, fail={2: err(429, {"reason": "daily_budget"}, {"Retry-After": "60"})}), io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
                 try:
                     run(sn); raise AssertionError("额度用完应非 0 退出")
                 except SystemExit as e:
-                    assert "UTC 零点" in e.code, e.code
+                    assert "当日额度用完" in e.code and "本地 " in e.code, e.code
             r = json.loads(out.getvalue())
             assert r["retry_needed"] == ["arxiv:" + x for x in axs[100:]] and r["new"] == 100, r
             fake, out = FakeOA(world_s), io.StringIO()
@@ -2041,11 +2076,11 @@ def cmd_selftest(_):
             g["get_json"] = lambda url, headers, redact, data: {"results": [{"url": "https://arxiv.org/abs/2601.00002"}]}
             g["secret"] = lambda s, f: "k123"
             Path(d, "budget.json").write_text(json.dumps({"exa_max_calls": 9, "topic": "t"}))
-            fake = FakeOA(world, fail={1: fails[1]()})
+            fake = FakeOA(world, fail={1: fails[0]()})
             cmd_exa(argparse.Namespace(dir=d, query="q", num=5, since=None, path="exa"))  # Exa 补元数据失败：照常入库、退出码 0
         # OpenAlex 报错只剩固定文字（状态码、路径、固定 reason 标签、errno 的系统文本），key 进不了消息
         assert FK not in out.getvalue() + errs.getvalue() + "".join(msgs), msgs
-        assert "没补全 OpenAlex 元数据" in errs.getvalue(), errs.getvalue()
+        assert "没补全 OpenAlex 元数据" in errs.getvalue() and "当日额度已用完，等额度重置" in errs.getvalue(), errs.getvalue()
         with tempfile.TemporaryDirectory() as d:  # 钥匙串里没有 OpenAlex key：exa 在花 Exa 之前就退出
             Path(d, "budget.json").write_text(json.dumps({"exa_max_calls": 9, "topic": "t"}))
             spent = []
@@ -2105,6 +2140,15 @@ def cmd_selftest(_):
                 raise AssertionError("429 应抛出")
             except OAError as e:
                 assert f"reason: {tag}）" in str(e) and "Hidden" not in str(e), str(e)
+        for ra, tag in (("39", "没给，多半是"), ("7200", "响应里没有")):  # 语义检索没给 reason：等很久的是账号级限制，不标限量放行
+            OPENER.open = lambda req, timeout=60, h=ra: (_ for _ in ()).throw(
+                urllib.error.HTTPError(req.full_url, 429, "e", {"Retry-After": h}, io.BytesIO(b"{}")))
+            try:
+                with contextlib.redirect_stderr(io.StringIO()):
+                    oa_get(f"{OA}/works?search.semantic=x", "semantic")
+                raise AssertionError("429 应抛出")
+            except OAError as e:
+                assert tag in str(e), (ra, str(e))
         class EchoNet:  # 网络错误的 strerror 回显查询值：脱敏
             def open(self, req, timeout=60):
                 q = urllib.parse.parse_qs(urllib.parse.urlsplit(req.full_url).query)["search.semantic"][0]
@@ -2788,12 +2832,10 @@ def run(a):
     try:
         a.fn(a)
     except OAError as e:
-        if e.daily:
-            nxt = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)).replace(
-                hour=0, minute=0, second=0, microsecond=0).astimezone()
-            sys.exit(f"{e}\nOpenAlex 当日额度用完。已做完的部分已落盘；UTC 零点（本地 {nxt:%m-%d %H:%M}）之后再跑同一条命令，"
-                     "会从没做的接着做")
-        sys.exit(f"{e}\nOpenAlex 请求失败（偶发 429 已重试 3 次仍失败，或别的错误不重试）。已做完的部分已落盘；再跑同一条命令会从没做的接着做")
+        if e.daily or (e.wait or 0) > OA_MAX_WAIT:
+            sys.exit(f"{e}\nOpenAlex {'当日额度用完' if e.daily else '要求等很久才能再请求（回包没说是当日额度）'}。已做完的部分已落盘；"
+                     f"{oa_when(e)}之后再跑同一条命令，会从没做的接着做")
+        sys.exit(f"{e}\nOpenAlex 请求失败（偶发 429 已重试 {len(OA_RETRY_WAITS)} 次仍失败，或别的错误不重试）。已做完的部分已落盘；再跑同一条命令会从没做的接着做")
 
 def main():
     P = argparse.ArgumentParser(description=__doc__.splitlines()[0])
