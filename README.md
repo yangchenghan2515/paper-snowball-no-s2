@@ -18,6 +18,25 @@ score the abstracts against criteria that you approve, and hands you a reading l
 The first version ran on the Semantic Scholar (S2) API. This version runs on
 [OpenAlex](https://openalex.org) and a local [SPECTER2](https://huggingface.co/allenai/specter2) model.
 
+## Recent fix: OpenAlex rate limits (December 2026)
+
+**What went wrong.** Citation expansion stopped partway with 429 errors while most of the daily OpenAlex budget
+was still unused. The likely cause was semantic search: when it is under heavy load, OpenAlex rations semantic
+searches from free and anonymous users. Citation lookups and title searches still worked at the time. In the
+response I captured, OpenAlex asked for a 39-second wait. The script ignored that: it retried after 3, 10 and
+30 seconds, then gave up. Finished work was saved, but the run had to be restarted by hand.
+
+**What changed.**
+
+- The script now waits at least as long as OpenAlex asks, and retries up to 5 times. Expansion gets slower under
+  heavy load (the 10 minutes in the table below were measured without rationing), but should stop less often.
+- If the requested wait is longer than 5 minutes, it saves its progress, exits, and tells you when to run it again.
+- The daily budget no longer resets at midnight UTC: since 16 December 2026, each OpenAlex account has its own
+  reset time. The script now reads that time from the response instead of assuming midnight.
+
+The self-test covers these cases with simulated responses. The new version has not hit a real rate limit yet.
+If you installed the skill before this fix, update your copy.
+
 ## Measured against Semantic Scholar
 
 I ran both versions of this skill on the same topic: the same 128 starting papers, the same 30 anchor
