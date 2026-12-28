@@ -165,7 +165,8 @@ the whole list. Scoring at the default setting uses roughly 3 million tokens (es
 - Python 3.9 to 3.12. `lx.py` uses only the standard library. The setup
   script puts PyTorch and the local model in their own environment: about 1.8 GB of disk space on macOS and 2.1 GB on
   Linux, of which 0.4 GB is a Hugging Face download cache that you can delete. On Linux it installs the CPU build of
-  PyTorch, because the skill does not use a GPU.
+  PyTorch, because the skill does not use a GPU, and pip keeps about 0.3 GB more in `~/.cache/pip`, which you can also
+  delete. On Debian and Ubuntu, install the system package `python3-venv` first.
 - A free [OpenAlex](https://openalex.org) API key. A run costs about $0.35 (estimate) of the $1 free
   daily budget.
 - An [Exa](https://exa.ai) API key, if you want Claude to search for seeds. A search costs about $0.02,
@@ -237,7 +238,8 @@ your topic, or just ask, for example:
 - OpenAlex receives paper IDs and titles. It also receives the abstract of every seed, including papers from
   Exa that got the top score. Do not use an unpublished title as a seed.
 - arXiv, Crossref and PMLR receive paper IDs, DOIs or page requests when an abstract is missing.
-- The setup script downloads from PyPI and Hugging Face and, on Linux, from download.pytorch.org.
+- The setup script downloads from PyPI and Hugging Face and, on Linux, from download.pytorch.org and
+  download-r2.pytorch.org.
 - Vectors are computed on your machine. Claude reads the titles and abstracts.
 
 ## Known limitations

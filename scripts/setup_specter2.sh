@@ -23,9 +23,13 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 "$BASE_PY" -I -c 'import sys; sys.exit(not (3, 9) <= sys.version_info[:2] <= (3, 12))' || {
     echo "$BASE_PY 不能用，或版本不在 3.9–3.12；用 LX_SPECTER2_BASE_PY 指定别的 Python" >&2; exit 1; }
 mkdir -p "$HOME_DIR"
-# 已有 venv 的 Python 版本和这次指定的不同（例如换了 LX_SPECTER2_BASE_PY 重跑）就重建
+# 已有 venv 的 Python 版本和这次指定的不同（例如换了 LX_SPECTER2_BASE_PY 重跑）就重建；
+# 没有 pip 也重建：Debian、Ubuntu 没装 python3-venv 时，第一次会留下半个 venv
 pyver() { "$1" -I -c 'import sys; print(sys.version_info[:2])' 2>/dev/null || true; }
-[ "$(pyver "$HOME_DIR/venv/bin/python")" = "$(pyver "$BASE_PY")" ] || "$BASE_PY" -I -m venv --clear "$HOME_DIR/venv"
+if [ ! -x "$HOME_DIR/venv/bin/pip" ] || [ "$(pyver "$HOME_DIR/venv/bin/python")" != "$(pyver "$BASE_PY")" ]; then
+    "$BASE_PY" -I -m venv --clear "$HOME_DIR/venv" || {
+        echo "建不了 venv。Debian、Ubuntu 要先装系统包 python3-venv（sudo apt install python3-venv），再重跑" >&2; exit 1; }
+fi
 if [ "$(uname -s)" = Linux ]; then
     "$HOME_DIR/venv/bin/pip" install --only-binary=:all: --index-url https://download.pytorch.org/whl/cpu "torch>=2.2" "numpy<2"
 fi
