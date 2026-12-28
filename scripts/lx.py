@@ -258,10 +258,10 @@ def store_cmd(service):
     return (f"bash -c 'umask 077; mkdir -p ~/.config/paper-snowball; read -rsp \"key: \" k; echo; "
             f"printf \"%s\\n\" \"$k\" > ~/.config/paper-snowball/{service}'")
 
-def secret(service, file="", what=""):
+def secret(service, file=""):
     """先查钥匙串，再读 file，最后读 KEY_DIR 里的 key 文件。都没有就退出。"""
     return keychain(service) or first_line(file) or key_file(service) or sys.exit(
-        f"没有找到 {service}{what}" + (f"，{file} 也读不到" if file else "") + "。请用户自己在终端运行下面的命令存进去，再重跑：\n"
+        f"没有找到 {service}" + (f"，{file} 也读不到" if file else "") + "。请用户自己在终端运行下面的命令存进去，再重跑：\n"
         + store_cmd(service))
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -338,7 +338,7 @@ def oa_get(url, kind="list"):
 def oa_key():
     """OpenAlex key。没有就退出：匿名额度每天只有 0.1 美元、整个 IP 共用。"""
     if not _oa_state["key"]:
-        _oa_state["key"] = secret(OA_SERVICE, what="（OpenAlex key，每天 1 美元免费额度）")
+        _oa_state["key"] = secret(OA_SERVICE)
     return _oa_state["key"]
 
 def _reason(o):
@@ -1136,7 +1136,7 @@ def specter2_cmd():
     script = SCRIPTS / "specter2_embed.py"
     if not (os.path.isfile(py) and os.access(py, os.X_OK)) or not script.is_file():
         sys.exit(f"本地 SPECTER2 不可用（{py} 不能执行，或 {script} 不在）。先跑 {SCRIPTS / 'setup_specter2.sh'}"
-                 "（会下载 PyTorch 和模型，占约 1.8 GB，要用户批准），或用 LX_SPECTER2_PY 指向装好的解释器。lx rank 不退回别的排序")
+                 "（会下载 PyTorch 和模型，macOS 上占约 1.8 GB，Linux 上可能更大，要用户批准），或用 LX_SPECTER2_PY 指向装好的解释器。lx rank 不退回别的排序")
     return [py, str(script)]
 
 def specter2_feats(d, anchors, urows):

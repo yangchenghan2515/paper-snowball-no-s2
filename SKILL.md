@@ -42,7 +42,7 @@ metadata:
 
 - macOS：`lx` 从钥匙串读 key。OpenAlex 的服务名是 `openalex-api`，Exa 的是 `exa-api`，账户名都是当前用户名。
 - Linux：`lx` 从 `~/.config/paper-snowball/openalex-api` 和 `~/.config/paper-snowball/exa-api` 读，权限要是 600，别的用户能访问就拒绝读。macOS 钥匙串里没有时也读这两个文件。
-- Exa 的 key 也可以放在环境变量 `LX_EXA_KEY_FILE` 指定的文件里。
+- Exa 的 key 也可以放在环境变量 `LX_EXA_KEY_FILE` 指定的文件里；这个文件不检查权限，由用户自己设成 600。
 - 缺 key 时 `lx` 退出并打印存 key 的命令。key 由用户自己在终端存；你不替用户申请账号或 key，也不读密钥文件。
 - 没有 Exa key 也能用：种子全部由用户给，跳过 `lx exa`。OpenAlex key 必须有：匿名额度每天只有 0.1 美元，而且整个 IP 共用。
 
@@ -56,7 +56,7 @@ metadata:
 
 `lx rank` 用本地 SPECTER2（specter2_base + proximity adapter）算向量，装在独立的 venv 里。没装好时 `lx rank` 直接退出，不退回别的排序。
 
-- 安装：`bash ${CLAUDE_SKILL_DIR}/scripts/setup_specter2.sh`，装到 `~/.cache/lit-expand/specter2`，会下载 PyTorch 和模型，约占 1.8 GB。**跑之前先问用户。** 默认用 `PATH` 里的 python3（要 3.9–3.12），要换就设 `LX_SPECTER2_BASE_PY`。
+- 安装：`bash ${CLAUDE_SKILL_DIR}/scripts/setup_specter2.sh`，装到 `~/.cache/lit-expand/specter2`，会下载 PyTorch 和模型，在 macOS 上约占 1.8 GB，Linux 上没测过、可能更大。**跑之前先问用户。** 默认用 `PATH` 里的 python3（要 3.9–3.12），要换就设 `LX_SPECTER2_BASE_PY`。
 - 已经装在别处的，用 `LX_SPECTER2_HOME`（安装目录）、`LX_SPECTER2_PY`（venv 的解释器）、`LX_SPECTER2_BASE`、`LX_SPECTER2_ADAPTER`（模型目录）指过去。
 
 ## 0. 建运行目录，定标准
