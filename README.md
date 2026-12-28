@@ -26,6 +26,18 @@ New versions and later changes are published on Agensi: **[Paper Snowball on Age
 
 This repository stays at the December 2026 version. If you install from here, you will not get later changes. You can still use it under Apache-2.0.
 
+## New: Linux support (December 2026)
+
+The skill now runs on Linux as well as macOS.
+
+- **API keys.** Linux has no macOS keychain, so the keys are stored in `~/.config/paper-snowball/`, in files that only
+  you can open. The commands are in [Quick start](#quick-start).
+- **Smaller install.** Setup installs the CPU build of PyTorch, because the skill does not use a GPU.
+- **Tested** in a Linux container (Python 3.12, x86-64): storing and reading the keys, the self-test, installing the
+  local model, and ranking 1,267 papers. The top 50 were the same as on macOS, and 1,261 of the 1,267 ranks were
+  identical.
+- **Not tested on Linux yet:** a live search and the Claude scoring step.
+
 ## Recent fix: OpenAlex rate limits (December 2026)
 
 **What went wrong.** Citation expansion stopped partway with 429 errors while most of the daily OpenAlex budget
@@ -160,10 +172,6 @@ the whole list. Scoring at the default setting uses roughly 3 million tokens (es
 
 - [Claude Code](https://docs.claude.com/en/docs/claude-code) on macOS or Linux. On macOS the script reads
   API keys from the keychain; on Linux it reads them from files that only you can open.
-- Linux support is new. In a Linux container (Python 3.12, x86-64) I tested storing and reading the keys, the self-test,
-  installing the local model, and ranking 1,267 papers. The top 50 were the same as on macOS, and
-  1,261 of the 1,267 ranks were identical. I have not yet tested a live
-  search or the Claude scoring step on Linux.
 - Python 3.9 to 3.12. `lx.py` uses only the standard library. The setup
   script puts PyTorch and the local model in their own environment: about 1.8 GB of disk space on macOS and 2.1 GB on
   Linux, of which 0.4 GB is a Hugging Face download cache that you can delete. On Linux it installs the CPU build of

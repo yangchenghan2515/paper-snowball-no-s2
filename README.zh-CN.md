@@ -22,6 +22,15 @@
 
 本仓库停在 2026 年 12 月的版本。从这里安装的，不会收到后续改动；仍可按 Apache-2.0 使用。
 
+## 新增：支持 Linux（2026 年 12 月）
+
+除了 macOS，这个 skill 现在也能在 Linux 上运行。
+
+- **API key。** Linux 没有 macOS 钥匙串，所以 key 存在 `~/.config/paper-snowball/` 里，文件只有你自己能打开。存 key 的命令见[快速上手](#快速上手)。
+- **安装更小。** 安装脚本装的是 CPU 版 PyTorch，因为这个 skill 不用 GPU。
+- **测过的**（Linux 容器，Python 3.12，x86-64）：存 key、读 key、自检、安装本地模型，以及给 1,267 篇论文排序。前 50 名和 macOS 上相同，1,267 个名次里有 1,261 个完全一致。
+- **还没在 Linux 上测过的**：真实检索，以及 Claude 打分。
+
 ## 近期修复：OpenAlex 限流（2026 年 12 月）
 
 **遇到的问题。** 引文扩展跑到一半，被 429 报错打断，而当天的 OpenAlex 额度大部分还没用。原因多半出在语义检索：它负载高时，OpenAlex 会对免费用户和匿名用户的语义检索限量放行。当时引文查询和标题检索都正常。我抓到的一次回包要求等 39 秒，但脚本没有看这个要求，只按 3、10、30 秒重试，之后就退出了。已做完的部分都存了盘，但要手动重跑。
@@ -124,7 +133,6 @@ A 和 B 的 100% 指 S2 版当时找到的全部论文；C 的 100% 指 paper-sn
 ## 前提
 
 - macOS 或 Linux 上的 [Claude Code](https://docs.claude.com/en/docs/claude-code)。在 macOS 上，脚本从钥匙串读 API key；在 Linux 上，从只有你能打开的文件读。
-- Linux 支持是新加的。我在 Linux 容器（Python 3.12，x86-64）里测过存 key、读 key、自检、安装本地模型，并给 1,267 篇论文排了序：前 50 名和 macOS 上相同，1,267 个名次里有 1,261 个完全一致。真实检索和 Claude 打分这两步还没有在 Linux 上测过。
 - Python 3.9 到 3.12。`lx.py` 只用标准库。安装脚本会把 PyTorch 和本地模型装进单独的环境：在 macOS 上约占 1.8 GB 磁盘，在 Linux 上约占 2.1 GB，其中 0.4 GB 是可以删掉的 Hugging Face 下载缓存。在 Linux 上装的是 CPU 版 PyTorch，因为这个 skill 不用 GPU；pip 还会在 `~/.cache/pip` 里留约 0.3 GB 缓存，也可以删掉。Debian 和 Ubuntu 要先装系统包 `python3-venv`。
 - 免费的 [OpenAlex](https://openalex.org) API key。每天有 1 美元免费额度，一次运行约用 0.35 美元（估）。
 - 想让 Claude 帮你找种子，还要一个 [Exa](https://exa.ai) API key。每次检索约 0.02 美元，默认每次运行最多 10 次。
