@@ -14,6 +14,12 @@
 
 第一版用的是 Semantic Scholar（下文简称 S2）的 API。现在这一版改用 [OpenAlex](https://openalex.org) 和本地运行的 [SPECTER2](https://huggingface.co/allenai/specter2) 模型。
 
+## 最新版本在 Agensi
+
+以后的新版本和改动都发布在 Agensi：**[Agensi 上的 Paper Snowball](https://www.agensi.io/skills/paper-snowball-find-related-papers-for-your-research)**。那是付费 skill，需要一个 Agensi 账号，并把它连接到 Claude Code。之后每次使用，Claude 都会加载当前版本，不用手动更新。
+
+本仓库停在 2026 年 12 月的版本。从这里安装的，不会收到后续改动；仍可按 Apache-2.0 使用。
+
 ## 近期修复：OpenAlex 限流（2026 年 12 月）
 
 **遇到的问题。** 引文扩展跑到一半，被 429 报错打断，而当天的 OpenAlex 额度大部分还没用。原因多半出在语义检索：它负载高时，OpenAlex 会对免费用户和匿名用户的语义检索限量放行。当时引文查询和标题检索都正常。我抓到的一次回包要求等 39 秒，但脚本没有看这个要求，只按 3、10、30 秒重试，之后就退出了。已做完的部分都存了盘，但要手动重跑。

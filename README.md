@@ -18,6 +18,12 @@ score the abstracts against criteria that you approve, and hands you a reading l
 The first version ran on the Semantic Scholar (S2) API. This version runs on
 [OpenAlex](https://openalex.org) and a local [SPECTER2](https://huggingface.co/allenai/specter2) model.
 
+## Latest version: on Agensi
+
+New versions and later changes are published on Agensi: **[Paper Snowball on Agensi](https://www.agensi.io/skills/paper-snowball-find-related-papers-for-your-research)**. It is a paid skill, and you need an Agensi account connected to Claude Code. Claude then loads the current version each time you use the skill, so there is nothing to update by hand.
+
+This repository stays at the December 2026 version. If you install from here, you will not get later changes. You can still use it under Apache-2.0.
+
 ## Recent fix: OpenAlex rate limits (December 2026)
 
 **What went wrong.** Citation expansion stopped partway with 429 errors while most of the daily OpenAlex budget
