@@ -20,9 +20,12 @@ score the abstracts against criteria that you approve, and hands you a reading l
 The first version ran on the Semantic Scholar (S2) API. This version runs on
 [OpenAlex](https://openalex.org) and a local [SPECTER2](https://huggingface.co/allenai/specter2) model.
 
-## Latest version: on Agensi
+## Latest version: on Agensi and SkillHQ
 
-New versions and later changes are published on Agensi: **[Paper Snowball on Agensi](https://www.agensi.io/skills/paper-snowball-find-related-papers-for-your-research)**. It is a paid skill, and you need an Agensi account connected to Claude Code. Claude then loads the current version each time you use the skill, so there is nothing to update by hand.
+New versions and later changes are published on two marketplaces. The skill is paid on both, and you only need one of them:
+
+- **[Paper Snowball on Agensi](https://www.agensi.io/skills/paper-snowball-find-related-papers-for-your-research)**: connect an Agensi account to Claude Code. Claude then loads the current version each time you use the skill, so there is nothing to update by hand.
+- **[Paper Snowball on SkillHQ](https://skillhq.dev/skills/yangchenghan2515/paper-snowball)**: installs the files on your computer. Run `skillhq update yangchenghan2515/paper-snowball` to get a new version.
 
 This repository stays at the December 2026 version. If you install from here, you will not get later changes. You can still use it under Apache-2.0.
 

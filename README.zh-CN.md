@@ -16,9 +16,12 @@
 
 第一版用的是 Semantic Scholar（下文简称 S2）的 API。现在这一版改用 [OpenAlex](https://openalex.org) 和本地运行的 [SPECTER2](https://huggingface.co/allenai/specter2) 模型。
 
-## 最新版本在 Agensi
+## 最新版本在 Agensi 和 SkillHQ
 
-以后的新版本和改动都发布在 Agensi：**[Agensi 上的 Paper Snowball](https://www.agensi.io/skills/paper-snowball-find-related-papers-for-your-research)**。那是付费 skill，需要一个 Agensi 账号，并把它连接到 Claude Code。之后每次使用，Claude 都会加载当前版本，不用手动更新。
+以后的新版本和改动都发布在两个平台上。两边都是付费 skill，买其中一个就够：
+
+- **[Agensi 上的 Paper Snowball](https://www.agensi.io/skills/paper-snowball-find-related-papers-for-your-research)**：把 Agensi 账号连接到 Claude Code。之后每次使用，Claude 都会加载当前版本，不用手动更新。
+- **[SkillHQ 上的 Paper Snowball](https://skillhq.dev/skills/yangchenghan2515/paper-snowball)**：把文件装到你的电脑上。有新版时，运行 `skillhq update yangchenghan2515/paper-snowball` 更新。
 
 本仓库停在 2026 年 12 月的版本。从这里安装的，不会收到后续改动；仍可按 Apache-2.0 使用。
 
