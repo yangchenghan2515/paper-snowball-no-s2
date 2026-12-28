@@ -40,7 +40,9 @@ metadata:
 
 ### 密钥
 
-- `lx` 从 macOS 钥匙串读 key：OpenAlex 的服务名是 `openalex-api`，Exa 的是 `exa-api`，账户名都是当前用户名。Exa 的 key 也可以放在环境变量 `LX_EXA_KEY_FILE` 指定的文件里。
+- macOS：`lx` 从钥匙串读 key。OpenAlex 的服务名是 `openalex-api`，Exa 的是 `exa-api`，账户名都是当前用户名。
+- Linux：`lx` 从 `~/.config/paper-snowball/openalex-api` 和 `~/.config/paper-snowball/exa-api` 读，权限要是 600，别的用户能访问就拒绝读。macOS 钥匙串里没有时也读这两个文件。
+- Exa 的 key 也可以放在环境变量 `LX_EXA_KEY_FILE` 指定的文件里。
 - 缺 key 时 `lx` 退出并打印存 key 的命令。key 由用户自己在终端存；你不替用户申请账号或 key，也不读密钥文件。
 - 没有 Exa key 也能用：种子全部由用户给，跳过 `lx exa`。OpenAlex key 必须有：匿名额度每天只有 0.1 美元，而且整个 IP 共用。
 

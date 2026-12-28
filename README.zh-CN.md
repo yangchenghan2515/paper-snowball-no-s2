@@ -3,7 +3,7 @@
 [English](README.md) | **简体中文**
 
 [![Claude Code skill](https://img.shields.io/badge/Claude_Code-Skill-6f42c1)](#快速上手)
-[![macOS](https://img.shields.io/badge/macOS-only-000000?logo=apple)](#前提)
+[![macOS 和 Linux](https://img.shields.io/badge/macOS_%7C_Linux-supported-000000)](#前提)
 [![No Semantic Scholar key](https://img.shields.io/badge/Semantic_Scholar_key-not_needed-2da44e)](#和-semantic-scholar-的实测对比)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
@@ -121,7 +121,8 @@ A 和 B 的 100% 指 S2 版当时找到的全部论文；C 的 100% 指 paper-sn
 
 ## 前提
 
-- macOS 上的 [Claude Code](https://docs.claude.com/en/docs/claude-code)。脚本从 macOS 钥匙串读 API key。
+- macOS 或 Linux 上的 [Claude Code](https://docs.claude.com/en/docs/claude-code)。在 macOS 上，脚本从钥匙串读 API key；在 Linux 上，从只有你能打开的文件读。
+- Linux 支持是新加的。存 key、读 key 和自检在 Linux 容器里跑过；安装本地模型和完整流程还没有在 Linux 上测过。
 - Python 3.9 到 3.12。`lx.py` 只用标准库。安装脚本会把 PyTorch 和本地模型装进单独的环境：约占 1.8 GB 磁盘，其中 0.4 GB 是可以删掉的 Hugging Face 下载缓存。
 - 免费的 [OpenAlex](https://openalex.org) API key。每天有 1 美元免费额度，一次运行约用 0.35 美元（估）。
 - 想让 Claude 帮你找种子，还要一个 [Exa](https://exa.ai) API key。每次检索约 0.02 美元，默认每次运行最多 10 次。
@@ -134,12 +135,23 @@ mkdir -p ~/.claude/agents
 cp ~/.claude/skills/paper-snowball/agents/lit-scorer.md ~/.claude/agents/
 ```
 
-存 key。每条命令运行后会让你输入 key，所以 key 不会留在命令历史里：
+存 key。每条命令运行后会让你输入 key，所以 key 不会留在命令历史里。
+
+macOS：
 
 ```bash
 security add-generic-password -U -a "$USER" -s openalex-api -w
 security add-generic-password -U -a "$USER" -s exa-api -w
 ```
+
+Linux：
+
+```bash
+bash -c 'umask 077; mkdir -p ~/.config/paper-snowball; read -rsp "key: " k; echo; printf "%s\n" "$k" > ~/.config/paper-snowball/openalex-api'
+bash -c 'umask 077; mkdir -p ~/.config/paper-snowball; read -rsp "key: " k; echo; printf "%s\n" "$k" > ~/.config/paper-snowball/exa-api'
+```
+
+在 Linux 上，key 以明文存在 `~/.config/paper-snowball/`。如果机器上别的用户能访问 key 文件，脚本会拒绝读取。
 
 安装本地模型：
 

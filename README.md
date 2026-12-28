@@ -3,7 +3,7 @@
 **English** | [简体中文](README.zh-CN.md)
 
 [![Claude Code skill](https://img.shields.io/badge/Claude_Code-Skill-6f42c1)](#quick-start)
-[![macOS](https://img.shields.io/badge/macOS-only-000000?logo=apple)](#requirements)
+[![macOS and Linux](https://img.shields.io/badge/macOS_%7C_Linux-supported-000000)](#requirements)
 [![No Semantic Scholar key](https://img.shields.io/badge/Semantic_Scholar_key-not_needed-2da44e)](#measured-against-semantic-scholar)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
@@ -156,8 +156,10 @@ the whole list. Scoring at the default setting uses roughly 3 million tokens (es
 
 ## Requirements
 
-- [Claude Code](https://docs.claude.com/en/docs/claude-code) on macOS. The script reads API keys from the
-  macOS keychain.
+- [Claude Code](https://docs.claude.com/en/docs/claude-code) on macOS or Linux. On macOS the script reads
+  API keys from the keychain; on Linux it reads them from files that only you can open.
+- Linux support is new. The key setup and the self-test were run in a Linux container. Installing the local model and a
+  full run have not been tested on Linux yet.
 - Python 3.9 to 3.12. `lx.py` uses only the standard library. The setup
   script puts PyTorch and the local model in their own environment: about 1.8 GB of disk space, of which 0.4 GB is a
   Hugging Face download cache that you can delete.
@@ -174,12 +176,24 @@ mkdir -p ~/.claude/agents
 cp ~/.claude/skills/paper-snowball/agents/lit-scorer.md ~/.claude/agents/
 ```
 
-Store the keys. Each command asks for the key, so it stays out of your shell history:
+Store the keys. Each command asks for the key, so it stays out of your shell history.
+
+On macOS:
 
 ```bash
 security add-generic-password -U -a "$USER" -s openalex-api -w
 security add-generic-password -U -a "$USER" -s exa-api -w
 ```
+
+On Linux:
+
+```bash
+bash -c 'umask 077; mkdir -p ~/.config/paper-snowball; read -rsp "key: " k; echo; printf "%s\n" "$k" > ~/.config/paper-snowball/openalex-api'
+bash -c 'umask 077; mkdir -p ~/.config/paper-snowball; read -rsp "key: " k; echo; printf "%s\n" "$k" > ~/.config/paper-snowball/exa-api'
+```
+
+On Linux the keys are stored as plain text in `~/.config/paper-snowball/`. The script refuses to read a key file that
+other users on the machine can access.
 
 Install the local model:
 

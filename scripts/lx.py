@@ -24,17 +24,20 @@
   items.jsonl 里 lx abstracts 补的字段：text_src（摘要来自 arxiv、crossref 或 pmlr）、abs_tried（查过没补到的日期）、
                      fill_mark_n（补到时 marks.jsonl 的行数：这之前的分数是没看摘要打的，lx list --refill 列出要重打的）
 
-OpenAlex key 从钥匙串（service openalex-api，账户名是当前用户名）读，放在 Authorization 头里，从不打印。
+OpenAlex key 从 macOS 钥匙串（service openalex-api，账户名是当前用户名）读，没有再读 ~/.config/paper-snowball/openalex-api
+（Linux 只读这个文件，权限要是 600）；放在 Authorization 头里，从不打印。
 语义检索之间至少隔 1 秒。当日额度用完（429，reason 是每日额度）时已做的落盘、非 0 退出，报这个账号的重置时刻；
 其他 429 按服务器给的 Retry-After 等（至少 3、10、30、60、60 秒）再重试，仍失败和网络错误一样落盘退出，再跑同一条命令续跑。
 lx rank 的向量用本地 SPECTER2（独立 venv 里的 specter2_embed.py，子进程调用；setup_specter2.sh 安装）。
 """
-import argparse, datetime as dt, getpass, hashlib, html, http.client, json, math, os, re, subprocess, sys, time, urllib.error, \
+import argparse, datetime as dt, errno, getpass, hashlib, html, http.client, json, math, os, re, subprocess, sys, time, urllib.error, \
     unicodedata, urllib.parse, urllib.request
 from pathlib import Path
 
 EXA_SERVICE = os.environ.get("LX_EXA_SERVICE", "exa-api")
-# 可选：钥匙串里没有 Exa key 时，从 LX_EXA_KEY_FILE 指定的文件读
+# key 文件目录，文件名就是服务名：Linux 上存 key 的地方，macOS 钥匙串里没有时也读
+KEY_DIR = os.path.expanduser("~/.config/paper-snowball")
+# 可选：钥匙串里没有 Exa key 时，先读 LX_EXA_KEY_FILE 指定的文件，再读 KEY_DIR 里的
 EXA_KEY_FILE = os.path.expanduser(os.environ.get("LX_EXA_KEY_FILE", ""))
 DEFAULT_EXA_MAX = 10
 # expand 自己找来的论文的首次发现路径，默认不再当种子（只扩一层）。coupling 是 lx rank 给书目耦合层入库用的；
@@ -232,21 +235,34 @@ def marks_of(d):
 
 # ---------- 密钥与网络 ----------
 def keychain(service):
-    try:
-        r = subprocess.run(["/usr/bin/security", "find-generic-password", "-a", getpass.getuser(), "-s", service, "-w"],
-                           capture_output=True, text=True)
-    except FileNotFoundError:  # 不是 macOS
+    if sys.platform != "darwin":
         return None
+    r = subprocess.run(["/usr/bin/security", "find-generic-password", "-a", getpass.getuser(), "-s", service, "-w"],
+                       capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
 
 def first_line(file):
     return (Path(file).read_text().strip().splitlines() or [""])[0].strip() if os.path.isfile(file) else ""
 
-def secret(service, file):
-    """Exa：先查钥匙串，没有再读文件（只取第一行）。都没有就退出。"""
-    key = keychain(service) or first_line(file)
-    return key or sys.exit(f"钥匙串里没有 {service}" + (f"，{file} 也读不到" if file else "") + "。请用户自己在终端运行 "
-                           f"security add-generic-password -U -a \"$USER\" -s {service} -w 存进去，再重跑")
+def key_file(service):
+    """KEY_DIR 里的 key 文件（只取第一行），没有返回 ""。同机别的用户能读写就拒绝，和 ssh 对私钥的做法一样。"""
+    f = os.path.join(KEY_DIR, service)
+    if os.path.isfile(f) and os.stat(f).st_mode & 0o077:
+        sys.exit(f"{f} 的权限太宽，别的用户也能访问。请用户自己在终端运行 chmod 600 '{f}'，再重跑")
+    return first_line(f)
+
+def store_cmd(service):
+    """缺 key 时给用户的存 key 命令：运行后才输入 key，不进命令历史。Linux 那条包一层 bash，登录 shell 是 zsh、fish 也能用。"""
+    if sys.platform == "darwin":
+        return f'security add-generic-password -U -a "$USER" -s {service} -w'
+    return (f"bash -c 'umask 077; mkdir -p ~/.config/paper-snowball; read -rsp \"key: \" k; echo; "
+            f"printf \"%s\\n\" \"$k\" > ~/.config/paper-snowball/{service}'")
+
+def secret(service, file="", what=""):
+    """先查钥匙串，再读 file，最后读 KEY_DIR 里的 key 文件。都没有就退出。"""
+    return keychain(service) or first_line(file) or key_file(service) or sys.exit(
+        f"没有找到 {service}{what}" + (f"，{file} 也读不到" if file else "") + "。请用户自己在终端运行下面的命令存进去，再重跑：\n"
+        + store_cmd(service))
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     """不跟随重定向：urllib 跟随时会把 x-api-key 头原样带到新主机。重定向一律当请求失败。"""
@@ -320,11 +336,9 @@ def oa_get(url, kind="list"):
             _sleep(w)
 
 def oa_key():
-    """OpenAlex key 从钥匙串读（service openalex-api，账户名是当前用户名）。没有就退出：匿名额度每天只有 0.1 美元、整个 IP 共用。"""
+    """OpenAlex key。没有就退出：匿名额度每天只有 0.1 美元、整个 IP 共用。"""
     if not _oa_state["key"]:
-        _oa_state["key"] = keychain(OA_SERVICE) or sys.exit(
-            f"钥匙串里没有 {OA_SERVICE}（OpenAlex key，每天 1 美元免费额度）。请用户自己在终端运行 "
-            f"security add-generic-password -U -a \"$USER\" -s {OA_SERVICE} -w 存进去，再重跑")
+        _oa_state["key"] = secret(OA_SERVICE, what="（OpenAlex key，每天 1 美元免费额度）")
     return _oa_state["key"]
 
 def _reason(o):
@@ -1564,20 +1578,44 @@ def cmd_selftest(_):
         assert jl_read(Path(d, "t.jsonl")) == [{"t": "x" + chr(0x2028) + "y"}]  # 旧文件里已有的也读得出
     assert NoRedirect().redirect_request(None, None, 302, "x", {}, "https://evil.com") is None  # key 不随重定向带走
     assert any(isinstance(h, NoRedirect) for h in OPENER.handlers)
-    with tempfile.TemporaryDirectory() as d:  # Exa key：钥匙串优先，没有再读文件第一行，都没有就退出
-        Path(d, "k").write_text("file-k\nsecond\n")
-        real_kc = globals()["keychain"]
-        try:
-            globals()["keychain"] = lambda s: "chain-k"
-            assert secret("s", str(Path(d, "k"))) == "chain-k"
-            globals()["keychain"] = lambda s: None
-            assert secret("s", str(Path(d, "k"))) == "file-k"
+    with tempfile.TemporaryDirectory() as d:  # key：钥匙串优先，再读指定的文件，最后读 KEY_DIR（只取第一行），都没有就退出
+        def quits(fn, *want):
             try:
-                secret("s", ""); raise AssertionError("应退出")
+                fn()
             except SystemExit as e:
-                assert "security add-generic-password" in str(e.code)
+                assert all(w in str(e.code) for w in want), e.code
+                return str(e.code)
+            raise AssertionError("应退出")
+        real, plat = {n: g[n] for n in ("keychain", "KEY_DIR")}, sys.platform
+        kdir = Path(d, "home", ".config", "paper-snowball")
+        g["KEY_DIR"] = str(kdir)
+        try:
+            Path(d, "k").write_text("file-k\nsecond\n")
+            sys.platform = "linux"
+            assert keychain("s") is None  # Linux 上不去找 security
+            msg = quits(lambda: secret("s"), "read -rsp", "paper-snowball/s'")
+            # 真跑一遍打印出来的命令：存得进、权限 600、读得回
+            r = subprocess.run(["sh", "-c", msg.splitlines()[-1]], input="dir-k\n", text=True, capture_output=True,
+                               env={**os.environ, "HOME": str(Path(d, "home"))})
+            assert r.returncode == 0 and "dir-k" not in r.stdout + r.stderr, r
+            assert (kdir / "s").stat().st_mode & 0o777 == 0o600 and secret("s") == "dir-k"
+            (kdir / OA_SERVICE).write_text("oa-k\n"); (kdir / OA_SERVICE).chmod(0o600)
+            assert _oa_state["key"] is None and oa_key() == "oa-k"  # OpenAlex 也走同一条路
+            _oa_state["key"] = None
+            assert secret("s", str(Path(d, "k"))) == "file-k"
+            for mode in (0o640, 0o604, 0o620):
+                (kdir / "s").chmod(mode)
+                assert "dir-k" not in quits(lambda: secret("s"), "chmod 600")
+            (kdir / "s").chmod(0o600); (kdir / "s").write_text("\n")
+            quits(lambda: secret("s"), "read -rsp")  # 空文件当作没有
+            sys.platform = "darwin"
+            g["keychain"] = lambda s: "chain-k"
+            assert secret("s", str(Path(d, "k"))) == "chain-k"
+            g["keychain"] = lambda s: None
+            quits(lambda: secret("s"), "security add-generic-password")
         finally:
-            globals()["keychain"] = real_kc
+            sys.platform = plat
+            g.update(real)
     assert parse_seed("2601.90005v2") == ("arxiv", "2601.90005") == parse_seed("arXiv:2601.90005")
     assert parse_seed("https://www.alphaxiv.org/abs/2601.90004") == ("arxiv", "2601.90004")
     assert parse_seed("https://doi.org/10.48550/arXiv.2601.90006") == ("arxiv", "2601.90006")
@@ -1633,7 +1671,7 @@ def cmd_selftest(_):
     leaked = []  # 兜底：哪个测试漏了替身、真去请求网络，这里记下路径，最后断言为空（退避也不真睡）
     def no_net(req, timeout=60):
         leaked.append(urllib.parse.urlsplit(req.full_url).path)
-        raise urllib.error.URLError(OSError(65, "selftest 不该联网"))
+        raise urllib.error.URLError(OSError(errno.EHOSTUNREACH, "selftest 不该联网"))
     FK = "-".join(("OA", "FAKE", "KEY", "4242"))  # 假 OpenAlex key（拼出来免得 gitleaks 误报）；钥匙串一次都不读
     try:
         OPENER.open, g["_sleep"], g["oa_key"] = no_net, (lambda s: None), (lambda: FK)
@@ -2061,7 +2099,7 @@ def cmd_selftest(_):
         fails = [lambda: err(429, {"reason": "daily_budget", "echo": "Bearer " + FK}),
                  lambda: urllib.error.HTTPError(f"{OA}/x", 500, "e", {}, io.BytesIO(('{"k": "' + esc + '"}').encode())),
                  lambda: urllib.error.HTTPError(f"{OA}/x", 403, "e", {}, io.BytesIO(f"bad key {FK}".encode())),
-                 lambda: urllib.error.URLError(OSError(65, f"No route {FK}")), lambda: ValueError(f"Invalid header {FK}")]
+                 lambda: urllib.error.URLError(OSError(errno.EHOSTUNREACH, f"No route {FK}")), lambda: ValueError(f"Invalid header {FK}")]
         out, errs, msgs = io.StringIO(), io.StringIO(), []
         with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(out), contextlib.redirect_stderr(errs):
             mk_dir(d, "A")
@@ -2152,7 +2190,7 @@ def cmd_selftest(_):
         class EchoNet:  # 网络错误的 strerror 回显查询值：脱敏
             def open(self, req, timeout=60):
                 q = urllib.parse.parse_qs(urllib.parse.urlsplit(req.full_url).query)["search.semantic"][0]
-                raise urllib.error.URLError(OSError(65, f"No route {urllib.parse.quote_plus(q)}"))
+                raise urllib.error.URLError(OSError(errno.EHOSTUNREACH, f"No route {urllib.parse.quote_plus(q)}"))
         OPENER.open = EchoNet().open
         try:
             oa_get(f"{OA}/works?search.semantic={urllib.parse.quote('an unpublished seed abstract about kitchens')}", "semantic")
