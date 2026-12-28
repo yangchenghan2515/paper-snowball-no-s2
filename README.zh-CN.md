@@ -122,8 +122,8 @@ A 和 B 的 100% 指 S2 版当时找到的全部论文；C 的 100% 指 paper-sn
 ## 前提
 
 - macOS 或 Linux 上的 [Claude Code](https://docs.claude.com/en/docs/claude-code)。在 macOS 上，脚本从钥匙串读 API key；在 Linux 上，从只有你能打开的文件读。
-- Linux 支持是新加的。存 key、读 key 和自检在 Linux 容器里跑过；安装本地模型和完整流程还没有在 Linux 上测过。
-- Python 3.9 到 3.12。`lx.py` 只用标准库。安装脚本会把 PyTorch 和本地模型装进单独的环境：在 macOS 上约占 1.8 GB 磁盘，其中 0.4 GB 是可以删掉的 Hugging Face 下载缓存。Linux 上的大小没有测过，可能更大，因为 PyTorch 的默认 Linux 版可能带 GPU 库。
+- Linux 支持是新加的。我在 Linux 容器（Python 3.12，x86-64）里测过存 key、读 key、自检、安装本地模型，并给 1,267 篇论文排了序：前 50 名和 macOS 上相同，1,267 个名次里有 1,261 个完全一致。真实检索和 Claude 打分这两步还没有在 Linux 上测过。
+- Python 3.9 到 3.12。`lx.py` 只用标准库。安装脚本会把 PyTorch 和本地模型装进单独的环境：在 macOS 上约占 1.8 GB 磁盘，在 Linux 上约占 2.1 GB，其中 0.4 GB 是可以删掉的 Hugging Face 下载缓存。在 Linux 上装的是 CPU 版 PyTorch，因为这个 skill 不用 GPU。
 - 免费的 [OpenAlex](https://openalex.org) API key。每天有 1 美元免费额度，一次运行约用 0.35 美元（估）。
 - 想让 Claude 帮你找种子，还要一个 [Exa](https://exa.ai) API key。每次检索约 0.02 美元，默认每次运行最多 10 次。
 
@@ -187,7 +187,7 @@ LX_SPECTER2_BASE_PY=python3.12 bash ~/.claude/skills/paper-snowball/scripts/setu
 - Exa 会收到检索句原文。有不能外传的词，先告诉 Claude。
 - OpenAlex 会收到论文编号和标题，以及每篇种子论文的摘要，包括 Exa 找到、打了最高分的论文。不要拿未发表论文的标题当种子。
 - 缺摘要时，arXiv、Crossref 和 PMLR 会收到论文编号、DOI 或页面请求。
-- 安装脚本从 PyPI 和 Hugging Face 下载。
+- 安装脚本从 PyPI 和 Hugging Face 下载；在 Linux 上还会从 download.pytorch.org 下载。
 - 向量在本机计算。标题和摘要由 Claude 读。
 
 ## 已知局限

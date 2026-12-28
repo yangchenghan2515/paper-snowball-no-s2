@@ -17,7 +17,7 @@ metadata:
   author: yangchenghan2515
   source: "https://github.com/yangchenghan2515/paper-snowball-no-s2"
   version: "1.0.0"
-  risk: "medium: spends Exa credits (capped by budget.json, default 10 calls per run) and the OpenAlex free daily budget; read-only requests to OpenAlex, Exa, the arXiv API, Crossref and PMLR paper pages; runs a local SPECTER2 model from a separate venv (setup_specter2.sh downloads it and its Python packages from Hugging Face and PyPI, and needs user approval); writes into the run directory, the local model directory and the Hugging Face cache, and, for a named project, its output/ folder and one .gitignore line; feeds untrusted paper abstracts to the model"
+  risk: "medium: spends Exa credits (capped by budget.json, default 10 calls per run) and the OpenAlex free daily budget; read-only requests to OpenAlex, Exa, the arXiv API, Crossref and PMLR paper pages; runs a local SPECTER2 model from a separate venv (setup_specter2.sh downloads it and its Python packages from Hugging Face, PyPI and, on Linux, download.pytorch.org, and needs user approval); writes into the run directory, the local model directory and the Hugging Face cache, and, for a named project, its output/ folder and one .gitignore line; feeds untrusted paper abstracts to the model"
 ---
 
 <!-- Copyright 2026 yangchenghan2515. SPDX-License-Identifier: Apache-2.0 -->
@@ -56,7 +56,7 @@ metadata:
 
 `lx rank` 用本地 SPECTER2（specter2_base + proximity adapter）算向量，装在独立的 venv 里。没装好时 `lx rank` 直接退出，不退回别的排序。
 
-- 安装：`bash ${CLAUDE_SKILL_DIR}/scripts/setup_specter2.sh`，装到 `~/.cache/lit-expand/specter2`，会下载 PyTorch 和模型，在 macOS 上约占 1.8 GB，Linux 上没测过、可能更大。**跑之前先问用户。** 默认用 `PATH` 里的 python3（要 3.9–3.12），要换就设 `LX_SPECTER2_BASE_PY`。
+- 安装：`bash ${CLAUDE_SKILL_DIR}/scripts/setup_specter2.sh`，装到 `~/.cache/lit-expand/specter2`，会下载 PyTorch 和模型，在 macOS 上约占 1.8 GB，在 Linux 上约占 2.1 GB。**跑之前先问用户。** 默认用 `PATH` 里的 python3（要 3.9–3.12），要换就设 `LX_SPECTER2_BASE_PY`。
 - 已经装在别处的，用 `LX_SPECTER2_HOME`（安装目录）、`LX_SPECTER2_PY`（venv 的解释器）、`LX_SPECTER2_BASE`、`LX_SPECTER2_ADAPTER`（模型目录）指过去。
 
 ## 0. 建运行目录，定标准

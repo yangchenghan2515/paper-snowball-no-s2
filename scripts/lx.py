@@ -1136,7 +1136,7 @@ def specter2_cmd():
     script = SCRIPTS / "specter2_embed.py"
     if not (os.path.isfile(py) and os.access(py, os.X_OK)) or not script.is_file():
         sys.exit(f"本地 SPECTER2 不可用（{py} 不能执行，或 {script} 不在）。先跑 {SCRIPTS / 'setup_specter2.sh'}"
-                 "（会下载 PyTorch 和模型，macOS 上占约 1.8 GB，Linux 上可能更大，要用户批准），或用 LX_SPECTER2_PY 指向装好的解释器。lx rank 不退回别的排序")
+                 "（会下载 PyTorch 和模型，占约 2 GB，要用户批准），或用 LX_SPECTER2_PY 指向装好的解释器。lx rank 不退回别的排序")
     return [py, str(script)]
 
 def specter2_feats(d, anchors, urows):
