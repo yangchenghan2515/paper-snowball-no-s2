@@ -11,6 +11,8 @@
 > In a head-to-head run on one topic, 351 abstracts from paper-snowball's list gave **23** highly relevant papers.
 > 351 abstracts from the Semantic Scholar version's list gave **14–17**.
 
+Works on macOS and Linux.
+
 `paper-snowball` is a Claude Code skill for literature expansion (citation snowballing). Give it a research
 question or a few papers you already know. It follows the citation graph one step out, ranks the candidates on your own machine, lets Claude
 score the abstracts against criteria that you approve, and hands you a reading list.

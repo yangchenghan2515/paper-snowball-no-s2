@@ -10,6 +10,8 @@
 > **不用 Semantic Scholar，也能找到一个方向的相关论文。**  
 > 一个主题的正面实测：各读自己清单里的 351 篇摘要，paper-snowball 找到 **23** 篇高相关论文，Semantic Scholar 版找到 **14–17** 篇。
 
+支持 macOS 和 Linux。
+
 `paper-snowball` 是一个做文献拓展（滚雪球检索）的 Claude Code skill。给它一个研究问题，或几篇你已经知道的论文，它会沿引文图往外扩一层，在你自己的电脑上给候选排序，让 Claude 按你确认过的标准给摘要打分，最后交给你一份阅读清单。
 
 第一版用的是 Semantic Scholar（下文简称 S2）的 API。现在这一版改用 [OpenAlex](https://openalex.org) 和本地运行的 [SPECTER2](https://huggingface.co/allenai/specter2) 模型。
